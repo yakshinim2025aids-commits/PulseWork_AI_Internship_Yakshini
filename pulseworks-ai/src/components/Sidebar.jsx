@@ -1,38 +1,63 @@
-const ITEMS = [
+const PAGES = [
+  { key: "tasks", label: "Tasks", icon: "▤" },
+  { key: "analytics", label: "Analytics", icon: "▥" },
+  { key: "settings", label: "Settings", icon: "⚙" },
+];
+
+const FILTERS = [
   { key: "all", label: "All tasks" },
   { key: "todo", label: "To do" },
   { key: "in-progress", label: "In progress" },
-  { key: "done", label: "Done" },
+  { key: "done", label: "Completed" },
 ];
 
-export default function Sidebar({ open, active, counts, onSelect, onClose }) {
+export default function Sidebar({ open, page, filter, counts, workspaceName, onSelectPage, onSelectFilter, onClose }) {
   return (
     <>
       <div className={`scrim ${open ? "show" : ""}`} onClick={onClose} />
       <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Workspace navigation">
         <p className="side-title">Workspace</p>
-        <nav>
-          {ITEMS.map((it) => (
+        <nav className="page-nav" aria-label="Workspace pages">
+          {PAGES.map((it) => (
             <button
               key={it.key}
-              className={`side-item ${active === it.key ? "active" : ""}`}
+              className={`side-item page-item ${page === it.key ? "active" : ""}`}
+              aria-current={page === it.key ? "page" : undefined}
               onClick={() => {
-                onSelect(it.key);
+                onSelectPage(it.key);
                 onClose();
               }}
             >
+              <span className="nav-icon" aria-hidden="true">{it.icon}</span>
               <span>{it.label}</span>
-              <span className="count">{counts[it.key]}</span>
             </button>
           ))}
         </nav>
-        <p className="side-title soon">Coming in later days</p>
-        <ul className="soon-list">
-          <li>Cloud attachments</li>
-          <li>Roles and sign-in</li>
-          <li>Live collaboration</li>
-          <li>Document AI</li>
-        </ul>
+        {page === "tasks" && (
+          <>
+            <p className="side-title filter-title">Task views</p>
+            <nav aria-label="Task filters">
+              {FILTERS.map((item) => (
+                <button
+                  key={item.key}
+                  className={`side-item filter-item ${filter === item.key ? "active" : ""}`}
+                  aria-current={filter === item.key ? "page" : undefined}
+                  onClick={() => {
+                    onSelectFilter(item.key);
+                    onClose();
+                  }}
+                >
+                  <span>{item.label}</span>
+                  <span className="count">{counts[item.key]}</span>
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
+        <div className="sidebar-footer">
+          <span className="footer-mark">P</span>
+          <div><strong>{workspaceName}</strong><small>Productivity, in sync.</small></div>
+        </div>
       </aside>
     </>
   );
