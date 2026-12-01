@@ -11,12 +11,20 @@ function Field({ name, label, error, children }) {
   );
 }
 
-export default function TaskForm({ onSubmit, onCancel }) {
-  const [values, setValues] = useState(emptyTask);
+export default function TaskForm({ task, onSubmit, onCancel }) {
+  const [values, setValues] = useState(() => task ? {
+    title: task.title,
+    description: task.description,
+    assignee: task.assignee,
+    priority: task.priority,
+    status: task.status,
+    dueDate: task.dueDate,
+  } : emptyTask);
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
+  const [saving, setSaving] = useState(false);
 
-  const check = (next) => setErrors(validateTask(next).errors || {});
+  const check = (next) => setErrors(validateTask(next, Boolean(task)).errors || {});
 
   const change = (e) => {
     const next = { ...values, [e.target.name]: e.target.value };
@@ -29,18 +37,24 @@ export default function TaskForm({ onSubmit, onCancel }) {
     check(values);
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    const { data, errors: errs } = validateTask(values);
+    const { data, errors: errs } = validateTask(values, Boolean(task));
     if (errs) {
       setErrors(errs);
       setTouched(Object.fromEntries(Object.keys(emptyTask).map((k) => [k, true])));
       return;
     }
-    onSubmit(data);
-    setValues(emptyTask);
-    setErrors({});
-    setTouched({});
+    setSaving(true);
+    try {
+      const saved = await onSubmit(data);
+      if (!saved) return;
+      setValues(emptyTask);
+      setErrors({});
+      setTouched({});
+    } finally {
+      setSaving(false);
+    }
   };
 
   const err = (name) => (touched[name] ? errors[name] : undefined);
@@ -54,7 +68,7 @@ export default function TaskForm({ onSubmit, onCancel }) {
 
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h2>Create task</h2>
+      <h2>{task ? "Edit task" : "Create task"}</h2>
       <Field name="title" label="Title" error={err("title")}>
         <input {...common("title")} placeholder="Draft Q3 security review" />
       </Field>
@@ -80,8 +94,8 @@ export default function TaskForm({ onSubmit, onCancel }) {
         <input type="date" {...common("dueDate")} />
       </Field>
       <div className="actions">
-        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="btn btn-primary">Create task</button>
+        <button type="button" className="btn" onClick={onCancel} disabled={saving}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? "Saving…" : task ? "Save changes" : "Create task"}</button>
       </div>
     </form>
   );

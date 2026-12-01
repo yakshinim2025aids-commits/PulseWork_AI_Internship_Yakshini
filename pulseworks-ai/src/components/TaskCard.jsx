@@ -9,14 +9,15 @@ function daysLeft(date) {
   return diff < 0 ? `${-diff}d overdue` : `Due in ${diff}d`;
 }
 
-export default function TaskCard({ task, onStatus, onDelete }) {
+export default function TaskCard({ task, onStatus, onDelete, onEdit }) {
   return (
     <article className={`card pri-${task.priority} ${task.status === "done" ? "is-done" : ""}`}>
       <div className="card-top">
         <span className={`pill pill-${task.priority}`}>{task.priority}</span>
-        <button className="icon-btn" onClick={() => onDelete(task.id)} aria-label={`Delete ${task.title}`}>
-          ×
-        </button>
+        <div className="card-actions">
+          <button className="icon-btn" onClick={() => onEdit(task)} aria-label={`Edit ${task.title}`}>✎</button>
+          <button className="icon-btn" onClick={() => onDelete(task.id)} aria-label={`Delete ${task.title}`}>×</button>
+        </div>
       </div>
       <h3>{task.title}</h3>
       {task.description && <p className="card-desc">{task.description}</p>}

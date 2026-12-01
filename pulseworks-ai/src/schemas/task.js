@@ -4,8 +4,12 @@ export const PRIORITIES = ["low", "medium", "high"];
 export const STATUSES = ["todo", "in-progress", "done"];
 
 const today = () => new Date().toISOString().slice(0, 10);
+const validDate = (value) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+};
 
-export const taskSchema = z.object({
+const taskFields = {
   title: z
     .string()
     .trim()
@@ -21,13 +25,22 @@ export const taskSchema = z.object({
     .min(2, "Enter the assignee's name")
     .max(50, "Name must be 50 characters or fewer")
     .regex(/^[A-Za-z][A-Za-z .'-]*$/, "Use letters only"),
-  priority: z.enum(PRIORITIES, { errorMap: () => ({ message: "Pick a priority" }) }),
-  status: z.enum(STATUSES, { errorMap: () => ({ message: "Pick a status" }) }),
-  dueDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a due date")
-    .refine((d) => d >= today(), "Due date cannot be in the past"),
+  priority: z.enum(PRIORITIES, { error: "Pick a priority" }),
+  status: z.enum(STATUSES, { error: "Pick a status" }),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a due date").refine(validDate, "Choose a valid date"),
+};
+
+const taskInputSchema = z.object(taskFields).strict();
+
+export const taskSchema = taskInputSchema.extend({
+  description: taskFields.description.default(""),
+  dueDate: taskFields.dueDate.refine((date) => date >= today(), "Due date cannot be in the past"),
 });
+export const taskUpdateSchema = taskInputSchema.partial().refine(
+  (value) => Object.keys(value).length > 0,
+  "Provide at least one task field to update."
+);
+const editableTaskSchema = taskInputSchema;
 
 export const emptyTask = {
   title: "",
@@ -39,8 +52,8 @@ export const emptyTask = {
 };
 
 /** Returns { data } on success or { errors: {field: message} } on failure. */
-export function validateTask(values) {
-  const result = taskSchema.safeParse(values);
+export function validateTask(values, allowPastDueDate = false) {
+  const result = (allowPastDueDate ? editableTaskSchema : taskSchema).safeParse(values);
   if (result.success) return { data: result.data };
   const errors = {};
   for (const issue of result.error.issues) {

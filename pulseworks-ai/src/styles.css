@@ -51,6 +51,7 @@ button:active { transform: translateY(1px); }
 .avatar { width: 38px; height: 38px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 50%; background: #232d3d; color: #fff; font-size: 11px; font-weight: 800; box-shadow: 0 0 0 1px var(--line); }
 .icon-btn { min-width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
 .icon-btn:hover { background: #f2f3f6; color: var(--ink); }
+.card-actions { display: flex; gap: 2px; }
 .menu-btn { display: none; }
 
 .body { display: flex; flex: 1; min-height: calc(100vh - 110px); }
@@ -95,6 +96,11 @@ button:active { transform: translateY(1px); }
 .stat-icon-done { background: #def4ec; color: var(--green); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(270px,1fr)); gap: 16px; }
 .empty { margin: 0; padding: 70px 20px; border: 1px dashed #d8dde6; border-radius: 14px; color: var(--muted); text-align: center; background: rgba(255,255,255,.55); }
+.loading-state { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.load-error p { margin: 0 0 14px; }
+.api-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 20px; padding: 12px 15px; border: 1px solid #f1cecb; border-radius: 10px; background: #fff4f3; color: #a63e39; font-size: 12px; }
+.api-error-banner button { width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; font-size: 18px; }
+.api-error-banner button:hover { background: #fce5e3; }
 .task-section-heading { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 14px; }
 .task-section-heading > div { display: flex; align-items: baseline; gap: 10px; }
 .task-section-heading h2 { margin: 0; font-size: 16px; letter-spacing: -.3px; }

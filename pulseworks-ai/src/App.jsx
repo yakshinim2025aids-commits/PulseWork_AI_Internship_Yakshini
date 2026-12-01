@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import SystemBanner from "./components/SystemBanner.jsx";
 import Navbar from "./components/Navbar.jsx";
 import Sidebar from "./components/Sidebar.jsx";
@@ -6,27 +6,42 @@ import TaskCard from "./components/TaskCard.jsx";
 import TaskForm from "./components/TaskForm.jsx";
 import AnalyticsPage from "./components/AnalyticsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
-
-const iso = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-
-const SEED = [
-  { id: 1, title: "Set up CI pipeline", description: "Lint and build on every pull request.", assignee: "Priya Nair", priority: "high", status: "in-progress", dueDate: iso(2) },
-  { id: 2, title: "Write onboarding notes", description: "", assignee: "Arun Kumar", priority: "low", status: "todo", dueDate: iso(6) },
-  { id: 3, title: "Review environment variables", description: "Confirm nothing secret is prefixed with VITE_.", assignee: "Meena Raj", priority: "medium", status: "done", dueDate: iso(0) },
-];
+import { createTask, deleteTask, getTasks, updateTask } from "./services/api.js";
 
 export default function App() {
-  const [tasks, setTasks] = useState(SEED);
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [error, setError] = useState("");
   const [page, setPage] = useState("tasks");
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [menu, setMenu] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
   const [settings, setSettings] = useState({
     workspaceName: "PulseWorks Team",
     email: "team@pulseworks.example",
     weeklySummary: true,
   });
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
+    try {
+      setTasks(await getTasks());
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTasks();
+  }, [loadTasks]);
 
   const counts = useMemo(
     () => ({
@@ -44,15 +59,59 @@ export default function App() {
       (t.title + t.description + t.assignee).toLowerCase().includes(search.toLowerCase())
   );
 
-  const addTask = (data) => {
-    setTasks((prev) => [{ ...data, id: Date.now() }, ...prev]);
+  const saveTask = async (data) => {
+    try {
+      if (editingTask) {
+        const saved = await updateTask(editingTask.id, data);
+        setTasks((prev) => prev.map((task) => (task.id === saved.id ? saved : task)));
+      } else {
+        const saved = await createTask(data);
+        setTasks((prev) => [saved, ...prev]);
+      }
+      setError("");
+      setFormOpen(false);
+      setEditingTask(null);
+      return true;
+    } catch (requestError) {
+      setError(requestError.message);
+      return false;
+    }
+  };
+
+  const changeStatus = async (id, status) => {
+    try {
+      const saved = await updateTask(id, { status });
+      setTasks((prev) => prev.map((task) => (task.id === saved.id ? saved : task)));
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
+  const removeTask = async (id) => {
+    try {
+      await deleteTask(id);
+      setTasks((prev) => prev.filter((task) => task.id !== id));
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
+  const openNewTask = () => {
+    setEditingTask(null);
+    setFormOpen(true);
+  };
+
+  const closeForm = () => {
     setFormOpen(false);
+    setEditingTask(null);
   };
 
   return (
     <div className="app">
       <SystemBanner />
-      <Navbar page={page} workspaceName={settings.workspaceName} onMenu={() => setMenu(true)} onNewTask={() => setFormOpen(true)} search={search} onSearch={setSearch} />
+      <Navbar page={page} workspaceName={settings.workspaceName} onMenu={() => setMenu(true)} onNewTask={openNewTask} search={search} onSearch={setSearch} />
       <div className="body">
         <Sidebar
           open={menu}
@@ -65,6 +124,7 @@ export default function App() {
           onClose={() => setMenu(false)}
         />
         <main className="main" key={page}>
+          {error && <div className="api-error-banner" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Dismiss error">×</button></div>}
           {page === "tasks" && (
             <>
               <section className="page-heading">
@@ -73,7 +133,7 @@ export default function App() {
                   <h1>{filter === "all" ? "Team overview" : `${filter === "in-progress" ? "In progress" : filter === "todo" ? "To do" : "Completed"} tasks`}</h1>
                   <p className="page-subtitle">Plan, track, and ship great work together.</p>
                 </div>
-                <button className="heading-action" onClick={() => setFormOpen(true)}>
+                <button className="heading-action" onClick={openNewTask}>
                   <span aria-hidden="true">＋</span> Add task
                 </button>
               </section>
@@ -93,9 +153,16 @@ export default function App() {
               </section>
               <div className="task-section-heading">
                 <div><h2>{filter === "all" ? "All tasks" : filter === "todo" ? "To do" : filter === "in-progress" ? "In progress" : "Completed"}</h2><span>{visible.length} {visible.length === 1 ? "item" : "items"}</span></div>
-                <button className="text-button" onClick={() => setFormOpen(true)}>＋ Create task</button>
+                <button className="text-button" onClick={openNewTask}>＋ Create task</button>
               </div>
-              {visible.length === 0 ? (
+              {loading ? (
+                <p className="empty loading-state"><span className="button-spinner" /> Loading tasks from your workspace…</p>
+              ) : loadError ? (
+                <div className="empty load-error">
+                  <p>We couldn’t load your workspace tasks.</p>
+                  <button className="btn" type="button" onClick={loadTasks}>Try again</button>
+                </div>
+              ) : visible.length === 0 ? (
                 <p className="empty">No tasks match this view. Create a task to get started.</p>
               ) : (
                 <section className="grid">
@@ -103,8 +170,9 @@ export default function App() {
                     <TaskCard
                       key={t.id}
                       task={t}
-                      onStatus={(id, status) => setTasks((p) => p.map((x) => (x.id === id ? { ...x, status } : x)))}
-                      onDelete={(id) => setTasks((p) => p.filter((x) => x.id !== id))}
+                      onStatus={changeStatus}
+                      onDelete={removeTask}
+                      onEdit={(task) => { setEditingTask(task); setFormOpen(true); }}
                     />
                   ))}
                 </section>
@@ -116,9 +184,9 @@ export default function App() {
         </main>
       </div>
       {formOpen && (
-        <div className="modal" onClick={() => setFormOpen(false)}>
+        <div className="modal" onClick={closeForm}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <TaskForm onSubmit={addTask} onCancel={() => setFormOpen(false)} />
+            <TaskForm task={editingTask} onSubmit={saveTask} onCancel={closeForm} />
           </div>
         </div>
       )}
