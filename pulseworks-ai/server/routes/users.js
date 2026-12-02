@@ -30,6 +30,31 @@ router.get("/", async (_req, res) => {
   res.json({ data: users.map(serialize) });
 });
 
+
+router.get("/:id", async (req, res) => {
+  if (!validId(req.params.id)) {
+    return res.status(400).json({
+      error: {
+        message: "Invalid user id."
+      }
+    });
+  }
+
+  const user = await User.findById(req.params.id).lean();
+
+  if (!user) {
+    return res.status(404).json({
+      error: {
+        message: "User not found."
+      }
+    });
+  }
+
+  res.json({
+    data: serialize(user)
+  });
+});
+
 router.post("/", async (req, res) => {
   const input = createUserSchema.parse(req.body);
   const user = await User.create(input);
@@ -42,7 +67,7 @@ router.patch("/:id", async (req, res) => {
   }
   const input = updateUserSchema.parse(req.body);
   const user = await User.findByIdAndUpdate(req.params.id, input, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
     context: "query",
   }).lean();
