@@ -26,6 +26,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState("");
+  const [aiSummaries, setAiSummaries] = useState({});
+  const [summarizingTaskId, setSummarizingTaskId] = useState(null);  
   const [page, setPage] = useState("tasks");
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -74,6 +76,16 @@ export default function App() {
     if (user) loadTasks();
   }, [user, loadTasks]);
 
+  const counts = useMemo(
+    () => ({
+      all: tasks.length,
+      todo: tasks.filter((t) => t.status === "todo").length,
+      "in-progress": tasks.filter((t) => t.status === "in-progress").length,
+      done: tasks.filter((t) => t.status === "done").length,
+    }),
+    [tasks]
+  );
+
   const authenticate = async (mode, credentials) => {
     try {
       const result = mode === "register"
@@ -110,16 +122,6 @@ export default function App() {
       />
     );
   }
-
-  const counts = useMemo(
-    () => ({
-      all: tasks.length,
-      todo: tasks.filter((t) => t.status === "todo").length,
-      "in-progress": tasks.filter((t) => t.status === "in-progress").length,
-      done: tasks.filter((t) => t.status === "done").length,
-    }),
-    [tasks]
-  );
 
   const visible = tasks.filter(
     (t) =>
@@ -166,6 +168,41 @@ export default function App() {
     }
   };
 
+  const summarizeTask = async (task) => {
+  try {
+    setSummarizingTaskId(task.id);
+    setError("");
+
+    const response = await fetch("/api/ai/summarize-task", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        title: task.title,
+        description: task.description || "",
+      }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result?.error?.message || "Unable to summarize this task."
+      );
+    }
+
+    setAiSummaries((prev) => ({
+      ...prev,
+      [task.id]: result.data.summary,
+    }));
+  } catch (requestError) {
+    setError(requestError.message);
+  } finally {
+    setSummarizingTaskId(null);
+  }
+};
   const openNewTask = () => {
     setEditingTask(null);
     setFormOpen(true);
@@ -245,12 +282,18 @@ export default function App() {
                 <section className="grid">
                   {visible.map((t) => (
                     <TaskCard
-                      key={t.id}
-                      task={t}
-                      onStatus={changeStatus}
-                      onDelete={user.role === "admin" ? removeTask : null}
-                      onEdit={(task) => { setEditingTask(task); setFormOpen(true); }}
-                    />
+  key={t.id}
+  task={t}
+  onStatus={changeStatus}
+  onDelete={user.role === "admin" ? removeTask : null}
+  onEdit={(task) => {
+    setEditingTask(task);
+    setFormOpen(true);
+  }}
+  onSummarize={summarizeTask}
+  aiSummary={aiSummaries[t.id]}
+  isSummarizing={summarizingTaskId === t.id}
+/>
                   ))}
                 </section>
               )}

@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { ZodError } from "zod";
 import cookieParser from "cookie-parser";
 
+import aiRoutes from "./routes/ai.js";
 import tasksRouter from "./routes/tasks.js";
 import usersRouter from "./routes/users.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -21,7 +22,6 @@ app.disable("x-powered-by");
 
 /* =========================================================
    REQUEST LOGGER
-   This helps us check whether Postman requests reach Express.
 ========================================================= */
 
 app.use((req, _res, next) => {
@@ -49,11 +49,19 @@ const allowedOrigins = new Set(
     .filter(Boolean)
 );
 
+const isLocalDevelopmentOrigin = (origin) =>
+  process.env.NODE_ENV !== "production" &&
+  /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin);
+
 app.use(
   cors({
     origin(origin, callback) {
       // Allow requests such as Postman/cURL that don't send an Origin.
-      if (!origin || allowedOrigins.has(origin)) {
+      if (
+        !origin ||
+        allowedOrigins.has(origin) ||
+        isLocalDevelopmentOrigin(origin)
+      ) {
         return callback(null, true);
       }
 
@@ -113,6 +121,12 @@ app.use("/api/tasks", tasksRouter);
 ========================================================= */
 
 app.use("/api/users", usersRouter);
+
+/* =========================================================
+   AI TASK SUMMARIZER ROUTES
+========================================================= */
+
+app.use("/api/ai", aiRoutes);
 
 /* =========================================================
    404 HANDLER

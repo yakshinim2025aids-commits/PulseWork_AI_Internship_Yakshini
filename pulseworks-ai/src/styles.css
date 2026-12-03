@@ -294,4 +294,45 @@ button:active { transform: translateY(1px); }
   .report-card, .settings-card { padding: 18px; }
   .row { flex-direction: column; gap: 0; }
   .row .field { width: 100%; }
+  .ai-summary-btn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px solid #d8dcef;
+  border-radius: 8px;
+  background: #f5f6ff;
+  color: #4f46e5;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.ai-summary-btn:hover:not(:disabled) {
+  background: #eef0ff;
+}
+
+.ai-summary-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.ai-summary {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f7f7fb;
+  border: 1px solid #e1e3ef;
+}
+
+.ai-summary strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.ai-summary p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
 }
