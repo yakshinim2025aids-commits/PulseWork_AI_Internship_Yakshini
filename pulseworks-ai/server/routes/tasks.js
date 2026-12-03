@@ -4,6 +4,7 @@ import Task from "../models/Task.js";
 import { taskSchema, taskUpdateSchema } from "../../src/schemas/task.js";
 import upload from "../middleware/upload.js";
 import cloudinary from "../../src/config/cloudinary.js";
+import { protect, authorize } from "../middleware/authMiddleware.js";
 
 const router = Router();
 
@@ -15,7 +16,8 @@ const serialize = ({ _id, ...task }) => ({
 const validId = (id) => mongoose.isValidObjectId(id);
 
 // GET all tasks
-router.get("/", async (_req, res) => {
+// Any logged-in user can view tasks
+router.get("/", protect, async (_req, res) => {
   const tasks = await Task.find()
     .sort({ createdAt: -1 })
     .limit(200)
@@ -25,81 +27,102 @@ router.get("/", async (_req, res) => {
 });
 
 // CREATE task
-router.post("/", async (req, res) => {
-  const input = taskSchema.parse(req.body);
+// Members and admins can create tasks
+router.post(
+  "/",
+  protect,
+  authorize("member", "admin"),
+  async (req, res) => {
+    const input = taskSchema.parse(req.body);
 
-  const task = await Task.create(input);
+    const task = await Task.create(input);
 
-  res.status(201).json({
-    data: serialize(task.toObject()),
-  });
-});
+    res.status(201).json({
+      data: serialize(task.toObject()),
+    });
+  }
+);
 
 // UPDATE task
-router.patch("/:id", async (req, res) => {
-  if (!validId(req.params.id)) {
-    return res.status(400).json({
-      error: {
-        message: "Invalid task id.",
-      },
-    });
-  }
-
-  const input = taskUpdateSchema.parse(req.body);
-
-  const task = await Task.findByIdAndUpdate(
-    req.params.id,
-    input,
-    {
-      returnDocument: "after",
-      runValidators: true,
-      context: "query",
+// Members and admins can update tasks
+router.patch(
+  "/:id",
+  protect,
+  authorize("member", "admin"),
+  async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        error: {
+          message: "Invalid task id.",
+        },
+      });
     }
-  ).lean();
 
-  if (!task) {
-    return res.status(404).json({
-      error: {
-        message: "Task not found.",
-      },
+    const input = taskUpdateSchema.parse(req.body);
+
+    const task = await Task.findByIdAndUpdate(
+      req.params.id,
+      input,
+      {
+        returnDocument: "after",
+        runValidators: true,
+        context: "query",
+      }
+    ).lean();
+
+    if (!task) {
+      return res.status(404).json({
+        error: {
+          message: "Task not found.",
+        },
+      });
+    }
+
+    res.json({
+      data: serialize(task),
     });
   }
-
-  res.json({
-    data: serialize(task),
-  });
-});
+);
 
 // DELETE task
-router.delete("/:id", async (req, res) => {
-  if (!validId(req.params.id)) {
-    return res.status(400).json({
-      error: {
-        message: "Invalid task id.",
+// ONLY admins can delete tasks
+router.delete(
+  "/:id",
+  protect,
+  authorize("admin"),
+  async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        error: {
+          message: "Invalid task id.",
+        },
+      });
+    }
+
+    const task = await Task.findByIdAndDelete(req.params.id).lean();
+
+    if (!task) {
+      return res.status(404).json({
+        error: {
+          message: "Task not found.",
+        },
+      });
+    }
+
+    res.json({
+      data: {
+        id: task._id.toString(),
       },
     });
   }
-
-  const task = await Task.findByIdAndDelete(req.params.id).lean();
-
-  if (!task) {
-    return res.status(404).json({
-      error: {
-        message: "Task not found.",
-      },
-    });
-  }
-
-  res.json({
-    data: {
-      id: task._id.toString(),
-    },
-  });
-});
+);
 
 // UPLOAD TASK ATTACHMENT
+// Members and admins can upload attachments
 router.post(
   "/:id/attachment",
+  protect,
+  authorize("member", "admin"),
   upload.single("attachment"),
   async (req, res, next) => {
     try {

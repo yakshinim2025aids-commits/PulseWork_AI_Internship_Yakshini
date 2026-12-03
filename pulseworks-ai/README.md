@@ -31,21 +31,40 @@ properties are rejected, and JSON request bodies are limited to 16 KB.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/health` | API and MongoDB status |
-| GET / POST | `/api/tasks` | List tasks / create a task |
-| PATCH / DELETE | `/api/tasks/:id` | Update / delete a task |
-| GET / POST | `/api/users` | List users / create a user |
-| PATCH / DELETE | `/api/users/:id` | Update / delete a user |
+| POST | `/api/auth/register` | Register a member and sign in |
+| POST | `/api/auth/login` | Sign in |
+| POST | `/api/auth/logout` | Clear the session cookie |
+| GET | `/api/auth/me` | Get the signed-in user |
+| GET / POST | `/api/tasks` | List tasks / create a task (signed-in users) |
+| PATCH | `/api/tasks/:id` | Update a task (signed-in users) |
+| DELETE | `/api/tasks/:id` | Delete a task (admins only) |
+| GET / POST | `/api/users` | List / create users (admins only) |
+| GET / PATCH / DELETE | `/api/users/:id` | Read / update / remove users (admins only) |
 
 Task fields: `title`, `description`, `assignee`, `priority` (`low`, `medium`,
 `high`), `status` (`todo`, `in-progress`, `done`), and `dueDate` (`YYYY-MM-DD`).
-User fields: `name`, `email`, `role` (`member`, `admin`), and `active`. Email
-addresses are unique and normalized to lowercase.
+User fields: `name`, `email`, `role` (`member`, `admin`), and `active`. Public
+registration always creates a member; a role cannot be specified during
+registration. User-management endpoints require an administrator. Passwords
+are hashed and never returned by the API.
+
+Authentication uses a signed JWT in an HttpOnly cookie. The browser sends the
+cookie with API requests; JavaScript cannot read the token. Set `JWT_SECRET` to
+a long, random secret and optionally set `JWT_EXPIRES_IN`. For production,
+configure `FRONTEND_ORIGINS` with the exact frontend origin and serve over
+HTTPS. New accounts start as members. To bootstrap an administrator, first
+register an account, then promote that account directly in MongoDB, for example:
+
+```javascript
+db.users.updateOne(
+  { email: "admin@example.com" },
+  { $set: { role: "admin" } }
+)
+```
 
 The API uses Helmet security headers, an explicit CORS origin allowlist, and a
 centralized error handler. Do not put database credentials or private keys in
-`VITE_*` variables, because those are included in the browser bundle. CORS is
-not authentication; add authentication and authorization before exposing
-workspace data beyond a trusted development environment.
+`VITE_*` variables, because those are included in the browser bundle.
 
 ## Workspace pages
 

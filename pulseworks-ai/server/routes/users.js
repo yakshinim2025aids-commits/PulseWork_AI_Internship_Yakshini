@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 import User from "../models/User.js";
+import { protect, authorize } from "../middleware/authMiddleware.js";
 
 const router = Router();
+router.use(protect, authorize("admin"));
 
 const userFields = {
   name: z.string().trim().min(2).max(100),
@@ -15,6 +18,7 @@ const userFields = {
 const createUserSchema = z.object({
   name: userFields.name,
   email: userFields.email,
+  password: z.string().min(8).max(128),
   role: userFields.role.optional(),
   active: userFields.active.optional(),
 }).strict();
@@ -22,7 +26,7 @@ const updateUserSchema = z.object(userFields).partial().strict().refine(
   (value) => Object.keys(value).length > 0,
   "Provide at least one user field to update."
 );
-const serialize = ({ _id, ...user }) => ({ ...user, id: _id.toString() });
+const serialize = ({ _id, password, ...user }) => ({ ...user, id: _id.toString() });
 const validId = (id) => mongoose.isValidObjectId(id);
 
 router.get("/", async (_req, res) => {
@@ -57,7 +61,10 @@ router.get("/:id", async (req, res) => {
 
 router.post("/", async (req, res) => {
   const input = createUserSchema.parse(req.body);
-  const user = await User.create(input);
+  const user = await User.create({
+    ...input,
+    password: await bcrypt.hash(input.password, 12),
+  });
   res.status(201).json({ data: serialize(user.toObject()) });
 });
 

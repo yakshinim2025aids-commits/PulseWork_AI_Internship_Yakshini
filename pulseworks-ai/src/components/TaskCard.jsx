@@ -16,7 +16,7 @@ export default function TaskCard({ task, onStatus, onDelete, onEdit }) {
         <span className={`pill pill-${task.priority}`}>{task.priority}</span>
         <div className="card-actions">
           <button className="icon-btn" onClick={() => onEdit(task)} aria-label={`Edit ${task.title}`}>✎</button>
-          <button className="icon-btn" onClick={() => onDelete(task.id)} aria-label={`Delete ${task.title}`}>×</button>
+          {onDelete && <button className="icon-btn" onClick={() => onDelete(task.id)} aria-label={`Delete ${task.title}`}>×</button>}
         </div>
       </div>
       <h3>{task.title}</h3>

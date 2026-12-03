@@ -4,11 +4,40 @@ import express from "express";
 import helmet from "helmet";
 import mongoose from "mongoose";
 import { ZodError } from "zod";
+import cookieParser from "cookie-parser";
+
 import tasksRouter from "./routes/tasks.js";
 import usersRouter from "./routes/users.js";
+import authRoutes from "./routes/authRoutes.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 4000;
+
+/* =========================================================
+   BASIC SERVER CONFIGURATION
+========================================================= */
+
+app.disable("x-powered-by");
+
+/* =========================================================
+   REQUEST LOGGER
+   This helps us check whether Postman requests reach Express.
+========================================================= */
+
+app.use((req, _res, next) => {
+  console.log(`REQUEST: ${req.method} ${req.url}`);
+  next();
+});
+
+/* =========================================================
+   SECURITY
+========================================================= */
+
+app.use(helmet());
+
+/* =========================================================
+   CORS
+========================================================= */
 
 const allowedOrigins = new Set(
   (
@@ -20,27 +49,46 @@ const allowedOrigins = new Set(
     .filter(Boolean)
 );
 
-app.disable("x-powered-by");
-
-app.use(helmet());
-
 app.use(
   cors({
     origin(origin, callback) {
+      // Allow requests such as Postman/cURL that don't send an Origin.
       if (!origin || allowedOrigins.has(origin)) {
         return callback(null, true);
       }
 
       return callback(new Error("Origin is not allowed by CORS."));
     },
-    methods: ["GET", "POST", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Accept"],
-    credentials: false,
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Accept", "Authorization"],
+    credentials: true,
     maxAge: 600,
   })
 );
 
+/* =========================================================
+   BODY PARSING
+========================================================= */
+
 app.use(express.json({ limit: "16kb", strict: true }));
+
+/* =========================================================
+   COOKIE PARSER
+========================================================= */
+
+app.use(cookieParser());
+
+/* =========================================================
+   AUTH ROUTES
+========================================================= */
+
+console.log("AUTH ROUTES LOADED");
+
+app.use("/api/auth", authRoutes);
+
+/* =========================================================
+   HEALTH CHECK
+========================================================= */
 
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -54,8 +102,21 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+/* =========================================================
+   TASK ROUTES
+========================================================= */
+
 app.use("/api/tasks", tasksRouter);
+
+/* =========================================================
+   USER ROUTES
+========================================================= */
+
 app.use("/api/users", usersRouter);
+
+/* =========================================================
+   404 HANDLER
+========================================================= */
 
 app.use((_req, res) => {
   res.status(404).json({
@@ -65,9 +126,14 @@ app.use((_req, res) => {
   });
 });
 
-// Global error handling middleware
+/* =========================================================
+   GLOBAL ERROR HANDLER
+========================================================= */
+
 app.use((error, _req, res, _next) => {
-  // Zod validation errors
+  console.error("API request failed:", error);
+
+  /* Zod validation errors */
   if (error instanceof ZodError) {
     return res.status(400).json({
       error: {
@@ -80,7 +146,7 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // Invalid JSON
+  /* Invalid JSON */
   if (error.type === "entity.parse.failed") {
     return res.status(400).json({
       error: {
@@ -89,7 +155,7 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // JSON body too large
+  /* JSON body too large */
   if (error.type === "entity.too.large") {
     return res.status(413).json({
       error: {
@@ -98,7 +164,7 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // Multer: file larger than 5 MB
+  /* Multer: file larger than 5 MB */
   if (error.code === "LIMIT_FILE_SIZE") {
     return res.status(400).json({
       error: {
@@ -107,7 +173,7 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // Multer: invalid file type
+  /* Multer: invalid file type */
   if (error.message === "Only image files are allowed") {
     return res.status(400).json({
       error: {
@@ -116,7 +182,7 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // CORS error
+  /* CORS error */
   if (error.message === "Origin is not allowed by CORS.") {
     return res.status(403).json({
       error: {
@@ -125,7 +191,7 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // Duplicate MongoDB key
+  /* Duplicate MongoDB key */
   if (error.code === 11000) {
     return res.status(409).json({
       error: {
@@ -134,7 +200,7 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // MongoDB validation/cast errors
+  /* MongoDB validation/cast errors */
   if (
     error.name === "ValidationError" ||
     error.name === "CastError"
@@ -146,15 +212,17 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // Unknown errors
-  console.error("API request failed:", error);
-
+  /* Unknown errors */
   return res.status(500).json({
     error: {
       message: "An unexpected server error occurred.",
     },
   });
 });
+
+/* =========================================================
+   START SERVER
+========================================================= */
 
 const start = async () => {
   const mongoUri =
@@ -169,20 +237,24 @@ const start = async () => {
     );
   }
 
-  await mongoose.connect(mongoUri);
+  try {
+    await mongoose.connect(mongoUri);
 
-  app.listen(port, () => {
-    console.log(
-      `PulseWorks API listening on http://localhost:${port}`
+    console.log("MongoDB connected successfully.");
+
+    app.listen(port, () => {
+      console.log(
+        `PulseWorks API listening on http://localhost:${port}`
+      );
+    });
+  } catch (error) {
+    console.error(
+      "Unable to start PulseWorks API:",
+      error.message
     );
-  });
+
+    process.exitCode = 1;
+  }
 };
 
-start().catch((error) => {
-  console.error(
-    "Unable to start PulseWorks API:",
-    error.message
-  );
-
-  process.exitCode = 1;
-});
+start();

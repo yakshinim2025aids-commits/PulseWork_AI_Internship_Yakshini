@@ -5,7 +5,7 @@ async function request(path, options = {}) {
   try {
     response = await fetch(`${env.apiBaseUrl}${path}`, {
       ...options,
-      credentials: "omit",
+      credentials: "include",
       headers: {
         Accept: "application/json",
         ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -27,10 +27,21 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(payload.error?.message || `The API returned HTTP ${response.status}.`);
+    const error = new Error(
+      payload.error?.message || payload.msg || `The API returned HTTP ${response.status}.`
+    );
+    error.status = response.status;
+    throw error;
   }
-  return payload.data;
+  return payload.data ?? payload;
 }
+
+export const register = (credentials) =>
+  request("/auth/register", { method: "POST", body: JSON.stringify(credentials) });
+export const login = (credentials) =>
+  request("/auth/login", { method: "POST", body: JSON.stringify(credentials) });
+export const logout = () => request("/auth/logout", { method: "POST" });
+export const getCurrentUser = async () => (await request("/auth/me")).user;
 
 export const getTasks = () => request("/tasks");
 export const createTask = (task) =>

@@ -2,19 +2,45 @@ import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 100 },
-    email: {
+    name: {
       type: String,
       required: true,
       trim: true,
-      lowercase: true,
-      maxlength: 254,
-      unique: true,
+      minlength: 2,
+      maxlength: 100,
     },
-    role: { type: String, enum: ["member", "admin"], default: "member" },
-    active: { type: Boolean, default: true },
+
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+
+    password: {
+      type: String,
+      required: true,
+      minlength: 6,
+      select: false,
+    },
+
+    role: {
+      type: String,
+      enum: ["member", "admin"],
+      default: "member",
+    },
+
+    active: {
+      type: Boolean,
+      default: true,
+    },
   },
-  { timestamps: true, versionKey: false }
+  {
+    timestamps: true,
+  }
 );
 
-export default mongoose.model("User", userSchema);
+const User = mongoose.model("User", userSchema);
+
+export default User;

@@ -1,6 +1,13 @@
 import { env } from "../config/env.js";
 
-export default function Navbar({ onMenu, onNewTask, search, onSearch, page, workspaceName }) {
+export default function Navbar({ onMenu, onNewTask, onLogout, search, onSearch, page, user, workspaceName }) {
+  const initials = user.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+
   return (
     <header className="navbar">
       <button className="icon-btn menu-btn" onClick={onMenu} aria-label="Open menu">
@@ -27,7 +34,12 @@ export default function Navbar({ onMenu, onNewTask, search, onSearch, page, work
         </label>
       ) : <div className="navbar-spacer" />}
       {page === "tasks" && <button className="btn btn-primary" onClick={onNewTask}>New task</button>}
-      <div className="avatar" title="Signed-in user">AK</div>
+      <div className="account-meta">
+        <span>{user.name}</span>
+        <small>{user.role}</small>
+      </div>
+      <div className="avatar" title={user.name}>{initials}</div>
+      <button className="btn logout-button" type="button" onClick={onLogout}>Sign out</button>
     </header>
   );
 }

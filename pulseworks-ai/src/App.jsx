@@ -6,9 +6,22 @@ import TaskCard from "./components/TaskCard.jsx";
 import TaskForm from "./components/TaskForm.jsx";
 import AnalyticsPage from "./components/AnalyticsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
-import { createTask, deleteTask, getTasks, updateTask } from "./services/api.js";
+import AuthPage from "./components/AuthPage.jsx";
+import {
+  createTask,
+  deleteTask,
+  getCurrentUser,
+  getTasks,
+  login,
+  logout,
+  register,
+  updateTask,
+} from "./services/api.js";
 
 export default function App() {
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState("");
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -40,8 +53,63 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadTasks();
-  }, [loadTasks]);
+    let active = true;
+    getCurrentUser()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch((requestError) => {
+        if (!active) return;
+        if (requestError.status !== 401) setAuthError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (user) loadTasks();
+  }, [user, loadTasks]);
+
+  const authenticate = async (mode, credentials) => {
+    try {
+      const result = mode === "register"
+        ? await register(credentials)
+        : await login(credentials);
+      setUser(result.user);
+      setAuthError("");
+    } catch (requestError) {
+      setAuthError(requestError.message);
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      await logout();
+      setUser(null);
+      setTasks([]);
+      setAuthError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
+  if (authLoading) {
+    return <main className="auth-page"><p className="empty">Checking your session…</p></main>;
+  }
+
+  if (!user) {
+    return (
+      <AuthPage
+        error={authError}
+        onAuthenticate={authenticate}
+        onClearError={() => setAuthError("")}
+      />
+    );
+  }
 
   const counts = useMemo(
     () => ({
@@ -111,7 +179,16 @@ export default function App() {
   return (
     <div className="app">
       <SystemBanner />
-      <Navbar page={page} workspaceName={settings.workspaceName} onMenu={() => setMenu(true)} onNewTask={openNewTask} search={search} onSearch={setSearch} />
+      <Navbar
+        page={page}
+        workspaceName={settings.workspaceName}
+        user={user}
+        onLogout={signOut}
+        onMenu={() => setMenu(true)}
+        onNewTask={openNewTask}
+        search={search}
+        onSearch={setSearch}
+      />
       <div className="body">
         <Sidebar
           open={menu}
@@ -171,7 +248,7 @@ export default function App() {
                       key={t.id}
                       task={t}
                       onStatus={changeStatus}
-                      onDelete={removeTask}
+                      onDelete={user.role === "admin" ? removeTask : null}
                       onEdit={(task) => { setEditingTask(task); setFormOpen(true); }}
                     />
                   ))}
