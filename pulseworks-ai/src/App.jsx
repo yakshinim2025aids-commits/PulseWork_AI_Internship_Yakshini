@@ -1,3 +1,4 @@
+import socket from "./socket/socket.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import SystemBanner from "./components/SystemBanner.jsx";
 import Navbar from "./components/Navbar.jsx";
@@ -27,7 +28,7 @@ export default function App() {
   const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState("");
   const [aiSummaries, setAiSummaries] = useState({});
-  const [summarizingTaskId, setSummarizingTaskId] = useState(null);  
+  const [summarizingTaskId, setSummarizingTaskId] = useState(null);
   const [page, setPage] = useState("tasks");
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -43,6 +44,7 @@ export default function App() {
   const loadTasks = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
+
     try {
       setTasks(await getTasks());
       setError("");
@@ -56,24 +58,35 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+
     getCurrentUser()
       .then((currentUser) => {
-        if (active) setUser(currentUser);
+        if (active) {
+          setUser(currentUser);
+        }
       })
       .catch((requestError) => {
         if (!active) return;
-        if (requestError.status !== 401) setAuthError(requestError.message);
+
+        if (requestError.status !== 401) {
+          setAuthError(requestError.message);
+        }
       })
       .finally(() => {
-        if (active) setAuthLoading(false);
+        if (active) {
+          setAuthLoading(false);
+        }
       });
+
     return () => {
       active = false;
     };
   }, []);
 
   useEffect(() => {
-    if (user) loadTasks();
+    if (user) {
+      loadTasks();
+    }
   }, [user, loadTasks]);
 
   const counts = useMemo(
@@ -88,11 +101,16 @@ export default function App() {
 
   const authenticate = async (mode, credentials) => {
     try {
-      const result = mode === "register"
-        ? await register(credentials)
-        : await login(credentials);
+      const result =
+        mode === "register"
+          ? await register(credentials)
+          : await login(credentials);
+
       setUser(result.user);
       setAuthError("");
+
+      // Connect Socket.IO only after successful authentication.
+      socket.connect();
     } catch (requestError) {
       setAuthError(requestError.message);
     }
@@ -101,6 +119,10 @@ export default function App() {
   const signOut = async () => {
     try {
       await logout();
+
+      // Disconnect the authenticated Socket.IO connection.
+      socket.disconnect();
+
       setUser(null);
       setTasks([]);
       setAuthError("");
@@ -110,7 +132,11 @@ export default function App() {
   };
 
   if (authLoading) {
-    return <main className="auth-page"><p className="empty">Checking your session…</p></main>;
+    return (
+      <main className="auth-page">
+        <p className="empty">Checking your session…</p>
+      </main>
+    );
   }
 
   if (!user) {
@@ -126,21 +152,29 @@ export default function App() {
   const visible = tasks.filter(
     (t) =>
       (filter === "all" || t.status === filter) &&
-      (t.title + t.description + t.assignee).toLowerCase().includes(search.toLowerCase())
+      (t.title + t.description + t.assignee)
+        .toLowerCase()
+        .includes(search.toLowerCase())
   );
 
   const saveTask = async (data) => {
     try {
       if (editingTask) {
         const saved = await updateTask(editingTask.id, data);
-        setTasks((prev) => prev.map((task) => (task.id === saved.id ? saved : task)));
+
+        setTasks((prev) =>
+          prev.map((task) => (task.id === saved.id ? saved : task))
+        );
       } else {
         const saved = await createTask(data);
+
         setTasks((prev) => [saved, ...prev]);
       }
+
       setError("");
       setFormOpen(false);
       setEditingTask(null);
+
       return true;
     } catch (requestError) {
       setError(requestError.message);
@@ -151,7 +185,11 @@ export default function App() {
   const changeStatus = async (id, status) => {
     try {
       const saved = await updateTask(id, { status });
-      setTasks((prev) => prev.map((task) => (task.id === saved.id ? saved : task)));
+
+      setTasks((prev) =>
+        prev.map((task) => (task.id === saved.id ? saved : task))
+      );
+
       setError("");
     } catch (requestError) {
       setError(requestError.message);
@@ -161,6 +199,7 @@ export default function App() {
   const removeTask = async (id) => {
     try {
       await deleteTask(id);
+
       setTasks((prev) => prev.filter((task) => task.id !== id));
       setError("");
     } catch (requestError) {
@@ -169,40 +208,41 @@ export default function App() {
   };
 
   const summarizeTask = async (task) => {
-  try {
-    setSummarizingTaskId(task.id);
-    setError("");
+    try {
+      setSummarizingTaskId(task.id);
+      setError("");
 
-    const response = await fetch("/api/ai/summarize-task", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify({
-        title: task.title,
-        description: task.description || "",
-      }),
-    });
+      const response = await fetch("/api/ai/summarize-task", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          title: task.title,
+          description: task.description || "",
+        }),
+      });
 
-    const result = await response.json();
+      const result = await response.json();
 
-    if (!response.ok) {
-      throw new Error(
-        result?.error?.message || "Unable to summarize this task."
-      );
+      if (!response.ok) {
+        throw new Error(
+          result?.error?.message || "Unable to summarize this task."
+        );
+      }
+
+      setAiSummaries((prev) => ({
+        ...prev,
+        [task.id]: result.data.summary,
+      }));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSummarizingTaskId(null);
     }
+  };
 
-    setAiSummaries((prev) => ({
-      ...prev,
-      [task.id]: result.data.summary,
-    }));
-  } catch (requestError) {
-    setError(requestError.message);
-  } finally {
-    setSummarizingTaskId(null);
-  }
-};
   const openNewTask = () => {
     setEditingTask(null);
     setFormOpen(true);
@@ -216,6 +256,7 @@ export default function App() {
   return (
     <div className="app">
       <SystemBanner />
+
       <Navbar
         page={page}
         workspaceName={settings.workspaceName}
@@ -226,6 +267,7 @@ export default function App() {
         search={search}
         onSearch={setSearch}
       />
+
       <div className="body">
         <Sidebar
           open={menu}
@@ -237,76 +279,166 @@ export default function App() {
           onSelectFilter={setFilter}
           onClose={() => setMenu(false)}
         />
+
         <main className="main" key={page}>
-          {error && <div className="api-error-banner" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Dismiss error">×</button></div>}
+          {error && (
+            <div className="api-error-banner" role="alert">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => setError("")}
+                aria-label="Dismiss error"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
           {page === "tasks" && (
             <>
               <section className="page-heading">
                 <div>
                   <p className="eyebrow">Product workspace</p>
-                  <h1>{filter === "all" ? "Team overview" : `${filter === "in-progress" ? "In progress" : filter === "todo" ? "To do" : "Completed"} tasks`}</h1>
-                  <p className="page-subtitle">Plan, track, and ship great work together.</p>
+
+                  <h1>
+                    {filter === "all"
+                      ? "Team overview"
+                      : `${
+                          filter === "in-progress"
+                            ? "In progress"
+                            : filter === "todo"
+                            ? "To do"
+                            : "Completed"
+                        } tasks`}
+                  </h1>
+
+                  <p className="page-subtitle">
+                    Plan, track, and ship great work together.
+                  </p>
                 </div>
+
                 <button className="heading-action" onClick={openNewTask}>
                   <span aria-hidden="true">＋</span> Add task
                 </button>
               </section>
+
               <section className="stats">
                 <article className="stat-card">
                   <div className="stat-icon stat-icon-total">⌁</div>
-                  <div><span>All tasks</span><strong>{counts.all}</strong></div>
+
+                  <div>
+                    <span>All tasks</span>
+                    <strong>{counts.all}</strong>
+                  </div>
                 </article>
+
                 <article className="stat-card">
                   <div className="stat-icon stat-icon-progress">◷</div>
-                  <div><span>In progress</span><strong>{counts["in-progress"]}</strong></div>
+
+                  <div>
+                    <span>In progress</span>
+                    <strong>{counts["in-progress"]}</strong>
+                  </div>
                 </article>
+
                 <article className="stat-card">
                   <div className="stat-icon stat-icon-done">✓</div>
-                  <div><span>Completed</span><strong>{counts.done}</strong></div>
+
+                  <div>
+                    <span>Completed</span>
+                    <strong>{counts.done}</strong>
+                  </div>
                 </article>
               </section>
+
               <div className="task-section-heading">
-                <div><h2>{filter === "all" ? "All tasks" : filter === "todo" ? "To do" : filter === "in-progress" ? "In progress" : "Completed"}</h2><span>{visible.length} {visible.length === 1 ? "item" : "items"}</span></div>
-                <button className="text-button" onClick={openNewTask}>＋ Create task</button>
+                <div>
+                  <h2>
+                    {filter === "all"
+                      ? "All tasks"
+                      : filter === "todo"
+                      ? "To do"
+                      : filter === "in-progress"
+                      ? "In progress"
+                      : "Completed"}
+                  </h2>
+
+                  <span>
+                    {visible.length}{" "}
+                    {visible.length === 1 ? "item" : "items"}
+                  </span>
+                </div>
+
+                <button className="text-button" onClick={openNewTask}>
+                  ＋ Create task
+                </button>
               </div>
+
               {loading ? (
-                <p className="empty loading-state"><span className="button-spinner" /> Loading tasks from your workspace…</p>
+                <p className="empty loading-state">
+                  <span className="button-spinner" />
+                  Loading tasks from your workspace…
+                </p>
               ) : loadError ? (
                 <div className="empty load-error">
                   <p>We couldn’t load your workspace tasks.</p>
-                  <button className="btn" type="button" onClick={loadTasks}>Try again</button>
+
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={loadTasks}
+                  >
+                    Try again
+                  </button>
                 </div>
               ) : visible.length === 0 ? (
-                <p className="empty">No tasks match this view. Create a task to get started.</p>
+                <p className="empty">
+                  No tasks match this view. Create a task to get started.
+                </p>
               ) : (
                 <section className="grid">
                   {visible.map((t) => (
                     <TaskCard
-  key={t.id}
-  task={t}
-  onStatus={changeStatus}
-  onDelete={user.role === "admin" ? removeTask : null}
-  onEdit={(task) => {
-    setEditingTask(task);
-    setFormOpen(true);
-  }}
-  onSummarize={summarizeTask}
-  aiSummary={aiSummaries[t.id]}
-  isSummarizing={summarizingTaskId === t.id}
-/>
+                      key={t.id}
+                      task={t}
+                      onStatus={changeStatus}
+                      onDelete={user.role === "admin" ? removeTask : null}
+                      onEdit={(task) => {
+                        setEditingTask(task);
+                        setFormOpen(true);
+                      }}
+                      onSummarize={summarizeTask}
+                      aiSummary={aiSummaries[t.id]}
+                      isSummarizing={summarizingTaskId === t.id}
+                    />
                   ))}
                 </section>
               )}
             </>
           )}
+
           {page === "analytics" && <AnalyticsPage tasks={tasks} />}
-          {page === "settings" && <SettingsPage settings={settings} onSave={setSettings} />}
+
+          {page === "settings" && (
+            <SettingsPage
+              settings={settings}
+              onSave={setSettings}
+            />
+          )}
         </main>
       </div>
+
       {formOpen && (
         <div className="modal" onClick={closeForm}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <TaskForm task={editingTask} onSubmit={saveTask} onCancel={closeForm} />
+          <div
+            className="modal-box"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <TaskForm
+              task={editingTask}
+              onSubmit={saveTask}
+              onCancel={closeForm}
+            />
           </div>
         </div>
       )}

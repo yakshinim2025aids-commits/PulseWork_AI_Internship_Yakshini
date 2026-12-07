@@ -1,3 +1,6 @@
+import { initializeSocket } from "./socket.js";
+import { createServer } from "http";
+import { Server } from "socket.io";
 import "dotenv/config";
 import cors from "cors";
 import express from "express";
@@ -12,7 +15,9 @@ import usersRouter from "./routes/users.js";
 import authRoutes from "./routes/authRoutes.js";
 
 const app = express();
+const server = createServer(app);
 const port = Number(process.env.PORT) || 4000;
+const io = initializeSocket(server);
 
 /* =========================================================
    BASIC SERVER CONFIGURATION
@@ -256,7 +261,7 @@ const start = async () => {
 
     console.log("MongoDB connected successfully.");
 
-    app.listen(port, () => {
+    server.listen(port, () => {
       console.log(
         `PulseWorks API listening on http://localhost:${port}`
       );

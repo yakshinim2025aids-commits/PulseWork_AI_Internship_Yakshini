@@ -26,6 +26,12 @@ const taskSchema = new mongoose.Schema(
       maxlength: 50,
     },
 
+    createdBy: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "User",
+  required: true,
+},
+
     priority: {
       type: String,
       enum: ["low", "medium", "high"],

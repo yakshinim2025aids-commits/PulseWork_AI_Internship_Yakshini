@@ -16,16 +16,17 @@ const serialize = ({ _id, ...task }) => ({
 const validId = (id) => mongoose.isValidObjectId(id);
 
 // GET all tasks
-// Any logged-in user can view tasks
-router.get("/", protect, async (_req, res) => {
-  const tasks = await Task.find()
+// Any logged-in user can view their own tasks
+router.get("/", protect, async (req, res) => {
+  const tasks = await Task.find({
+    createdBy: req.user.userId,
+  })
     .sort({ createdAt: -1 })
     .limit(200)
     .lean();
 
   res.json({ data: tasks.map(serialize) });
 });
-
 // CREATE task
 // Members and admins can create tasks
 router.post(
@@ -35,7 +36,10 @@ router.post(
   async (req, res) => {
     const input = taskSchema.parse(req.body);
 
-    const task = await Task.create(input);
+    const task = await Task.create({
+  ...input,
+  createdBy: req.user.userId,
+});
 
     res.status(201).json({
       data: serialize(task.toObject()),
