@@ -1,5 +1,6 @@
 const PAGES = [
   { key: "tasks", label: "Tasks", icon: "▤" },
+  { key: "messages", label: "Messages", icon: "✉" },
   { key: "analytics", label: "Analytics", icon: "▥" },
   { key: "settings", label: "Settings", icon: "⚙" },
 ];

@@ -8,6 +8,7 @@ import TaskForm from "./components/TaskForm.jsx";
 import AnalyticsPage from "./components/AnalyticsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
 import AuthPage from "./components/AuthPage.jsx";
+import ChatPage from "./components/ChatPage.jsx";
 import {
   createTask,
   deleteTask,
@@ -84,10 +85,67 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const handleUnauthorized = () => {
+      socket.disconnect();
+      setUser(null);
+      setTasks([]);
+      setAuthError("");
+      setError("");
+      setLoadError(false);
+    };
+
+    window.addEventListener("pulseworks:unauthorized", handleUnauthorized);
+
+    return () => {
+      window.removeEventListener(
+        "pulseworks:unauthorized",
+        handleUnauthorized
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+
+    socket.connect();
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [user]);
+
+  useEffect(() => {
     if (user) {
       loadTasks();
     }
   }, [user, loadTasks]);
+
+  // Listen for live task-created events from Socket.IO.
+  useEffect(() => {
+    const handleTaskCreated = (data) => {
+      console.log("Live task created:", data);
+
+      if (data?.task) {
+        setTasks((currentTasks) => {
+          const alreadyExists = currentTasks.some(
+            (task) => task.id === data.task.id
+          );
+
+          if (alreadyExists) {
+            return currentTasks;
+          }
+
+          return [data.task, ...currentTasks];
+        });
+      }
+    };
+
+    socket.on("task_created", handleTaskCreated);
+
+    return () => {
+      socket.off("task_created", handleTaskCreated);
+    };
+  }, []);
 
   const counts = useMemo(
     () => ({
@@ -108,9 +166,6 @@ export default function App() {
 
       setUser(result.user);
       setAuthError("");
-
-      // Connect Socket.IO only after successful authentication.
-      socket.connect();
     } catch (requestError) {
       setAuthError(requestError.message);
     }
@@ -284,6 +339,7 @@ export default function App() {
           {error && (
             <div className="api-error-banner" role="alert">
               <span>{error}</span>
+
               <button
                 type="button"
                 onClick={() => setError("")}
@@ -418,6 +474,8 @@ export default function App() {
           )}
 
           {page === "analytics" && <AnalyticsPage tasks={tasks} />}
+
+          {page === "messages" && <ChatPage currentUser={user} />}
 
           {page === "settings" && (
             <SettingsPage

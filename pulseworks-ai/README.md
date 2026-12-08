@@ -20,7 +20,9 @@ PulseWorks Express API.
 The web app runs at `http://127.0.0.1:5173` and proxies `/api` to the Express
 server at `http://localhost:4000`. In production, set `MONGODB_URI`. For a
 deployed frontend, set `FRONTEND_ORIGINS` to a comma-separated list of exact
-allowed origins; do not use `*`.
+allowed origins; do not use `*`. Check `/api/health` to verify the database is
+connected. MongoDB Atlas must be running and allow the app machine's IP address
+in its Network Access list.
 
 ## API
 
@@ -40,6 +42,8 @@ properties are rejected, and JSON request bodies are limited to 16 KB.
 | DELETE | `/api/tasks/:id` | Delete a task (admins only) |
 | GET / POST | `/api/users` | List / create users (admins only) |
 | GET / PATCH / DELETE | `/api/users/:id` | Read / update / remove users (admins only) |
+| GET | `/api/chat/contacts` | List active teammates available for direct chat |
+| GET | `/api/chat/:userId/messages` | Load the latest 100 messages with a teammate |
 
 Task fields: `title`, `description`, `assignee`, `priority` (`low`, `medium`,
 `high`), `status` (`todo`, `in-progress`, `done`), and `dueDate` (`YYYY-MM-DD`).
@@ -72,8 +76,15 @@ centralized error handler. Do not put database credentials or private keys in
   tasks.
 - **Analytics** — status, priority, completion, and assignee summaries derived
   from the current task list.
+- **Messages** — one-to-one messages delivered in real time over authenticated
+  Socket.IO and stored in MongoDB for conversation history.
 - **Settings** — edit workspace preferences for the session and test a public
   sample API connection.
+
+In development, Vite proxies API and Socket.IO traffic to the API so the session
+cookie stays same-origin. For a separately hosted frontend, set
+`VITE_API_BASE_URL` and `VITE_SOCKET_URL` to the API and Socket.IO server URLs,
+and allow the frontend origin in `FRONTEND_ORIGINS`.
 
 The Settings connection check makes a user-initiated, read-only HTTPS request
 to JSONPlaceholder. It omits credentials, rejects redirects, uses an 8-second

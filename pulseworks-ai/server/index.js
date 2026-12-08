@@ -1,6 +1,5 @@
 import { initializeSocket } from "./socket.js";
 import { createServer } from "http";
-import { Server } from "socket.io";
 import "dotenv/config";
 import cors from "cors";
 import express from "express";
@@ -13,11 +12,16 @@ import aiRoutes from "./routes/ai.js";
 import tasksRouter from "./routes/tasks.js";
 import usersRouter from "./routes/users.js";
 import authRoutes from "./routes/authRoutes.js";
+import chatRouter from "./routes/chat.js";
 
 const app = express();
+export { app };
+
 const server = createServer(app);
 const port = Number(process.env.PORT) || 4000;
 const io = initializeSocket(server);
+
+app.set("io", io);
 
 /* =========================================================
    BASIC SERVER CONFIGURATION
@@ -104,13 +108,12 @@ app.use("/api/auth", authRoutes);
 ========================================================= */
 
 app.get("/api/health", (_req, res) => {
+  const databaseConnected = mongoose.connection.readyState === 1;
+
   res.json({
     data: {
-      status: "ok",
-      database:
-        mongoose.connection.readyState === 1
-          ? "connected"
-          : "disconnected",
+      status: databaseConnected ? "ok" : "degraded",
+      database: databaseConnected ? "connected" : "disconnected",
     },
   });
 });
@@ -126,6 +129,12 @@ app.use("/api/tasks", tasksRouter);
 ========================================================= */
 
 app.use("/api/users", usersRouter);
+
+/* =========================================================
+   DIRECT CHAT ROUTES
+========================================================= */
+
+app.use("/api/chat", chatRouter);
 
 /* =========================================================
    AI TASK SUMMARIZER ROUTES
@@ -210,6 +219,26 @@ app.use((error, _req, res, _next) => {
     });
   }
 
+  const mongoConnectionErrors = new Set([
+    "MongooseServerSelectionError",
+    "MongoServerSelectionError",
+    "MongoNetworkError",
+    "MongoNotConnectedError",
+  ]);
+
+  if (
+    mongoConnectionErrors.has(error.name) ||
+    (error.name === "MongooseError" &&
+      /buffering timed out/i.test(error.message))
+  ) {
+    return res.status(503).json({
+      error: {
+        message:
+          "The database is unavailable. Check MongoDB Atlas connectivity and its Network Access IP allowlist.",
+      },
+    });
+  }
+
   /* Duplicate MongoDB key */
   if (error.code === 11000) {
     return res.status(409).json({
@@ -276,4 +305,10 @@ const start = async () => {
   }
 };
 
-start();
+/* =========================================================
+   START ONLY OUTSIDE JEST TEST ENVIRONMENT
+========================================================= */
+
+if (process.env.NODE_ENV !== "test") {
+  start();
+}

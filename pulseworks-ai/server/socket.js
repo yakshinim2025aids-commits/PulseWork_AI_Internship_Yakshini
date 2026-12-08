@@ -1,5 +1,14 @@
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+import { z } from "zod";
+import DirectMessage from "./models/DirectMessage.js";
+import User from "./models/User.js";
+
+const directMessageSchema = z.object({
+  recipientId: z.string().regex(/^[a-f\d]{24}$/i),
+  content: z.string().trim().min(1).max(1000),
+}).strict();
 
 const parseCookies = (cookieHeader = "") => {
   return Object.fromEntries(
@@ -58,7 +67,7 @@ export const initializeSocket = (server) => {
 
   // Authenticate every Socket.IO connection
   // using the JWT stored in the HttpOnly cookie.
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const cookieHeader = socket.handshake.headers.cookie || "";
 
@@ -90,7 +99,19 @@ export const initializeSocket = (server) => {
         return next(new Error("Invalid authentication token."));
       }
 
-      socket.userId = decoded.userId;
+      if (!mongoose.isValidObjectId(decoded.userId)) {
+        return next(new Error("Invalid authentication token."));
+      }
+
+      const user = await User.findById(decoded.userId)
+        .select("active")
+        .lean();
+
+      if (!user || user.active === false) {
+        return next(new Error("Your account is unavailable."));
+      }
+
+      socket.userId = user._id.toString();
 
       return next();
     } catch (error) {
@@ -113,6 +134,62 @@ export const initializeSocket = (server) => {
 
     // Create a private room for this user.
     socket.join(`user:${socket.userId}`);
+
+    socket.on("direct_message:send", async (input, acknowledge) => {
+      const respond =
+        typeof acknowledge === "function" ? acknowledge : () => {};
+      const parsed = directMessageSchema.safeParse(input);
+
+      if (!parsed.success) {
+        respond({ error: "Enter a message of up to 1000 characters." });
+        return;
+      }
+
+      const recipientId = parsed.data.recipientId.toLowerCase();
+      const { content } = parsed.data;
+
+      if (
+        recipientId === socket.userId ||
+        !mongoose.isValidObjectId(recipientId)
+      ) {
+        respond({ error: "Choose a valid teammate to message." });
+        return;
+      }
+
+      try {
+        const recipient = await User.findOne({
+          _id: recipientId,
+          active: { $ne: false },
+        })
+          .select("_id")
+          .lean();
+
+        if (!recipient) {
+          respond({ error: "This teammate is unavailable." });
+          return;
+        }
+
+        const saved = await DirectMessage.create({
+          sender: socket.userId,
+          recipient: recipientId,
+          content,
+        });
+        const message = {
+          id: saved._id.toString(),
+          senderId: socket.userId,
+          recipientId,
+          content: saved.content,
+          createdAt: saved.createdAt,
+        };
+
+        io.to(`user:${recipientId}`).emit("direct_message:new", message);
+        io.to(`user:${socket.userId}`).emit("direct_message:new", message);
+        respond({ data: message });
+      } catch (error) {
+        console.error("Unable to save direct message:", error);
+        respond({ error: "Your message could not be sent. Please try again." });
+      }
+    });
 
     socket.on("disconnect", (reason) => {
       console.log(

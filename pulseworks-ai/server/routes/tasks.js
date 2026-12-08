@@ -41,6 +41,13 @@ router.post(
   createdBy: req.user.userId,
 });
 
+const io = req.app.get("io");
+
+io.to(`user:${req.user.userId}`).emit("task_created", {
+  task: serialize(task),
+  message: `Task "${task.title}" was created.`,
+});
+
     res.status(201).json({
       data: serialize(task.toObject()),
     });

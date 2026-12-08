@@ -31,6 +31,14 @@ async function request(path, options = {}) {
       payload.error?.message || payload.msg || `The API returned HTTP ${response.status}.`
     );
     error.status = response.status;
+
+    if (
+      response.status === 401 &&
+      !path.startsWith("/auth/")
+    ) {
+      window.dispatchEvent(new Event("pulseworks:unauthorized"));
+    }
+
     throw error;
   }
   return payload.data ?? payload;
@@ -42,6 +50,10 @@ export const login = (credentials) =>
   request("/auth/login", { method: "POST", body: JSON.stringify(credentials) });
 export const logout = () => request("/auth/logout", { method: "POST" });
 export const getCurrentUser = async () => (await request("/auth/me")).user;
+
+export const getChatContacts = () => request("/chat/contacts");
+export const getDirectMessages = (userId) =>
+  request(`/chat/${encodeURIComponent(userId)}/messages`);
 
 export const getTasks = () => request("/tasks");
 export const createTask = (task) =>
