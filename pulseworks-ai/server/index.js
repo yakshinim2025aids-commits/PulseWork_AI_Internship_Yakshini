@@ -28,6 +28,21 @@ app.set("io", io);
 ========================================================= */
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
+
+app.use((req, res, next) => {
+  const forwardedProto = req.headers["x-forwarded-proto"];
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    forwardedProto &&
+    forwardedProto !== "https"
+  ) {
+    return res.redirect(308, `https://${req.get("host")}${req.originalUrl}`);
+  }
+
+  next();
+});
 
 /* =========================================================
    REQUEST LOGGER
@@ -54,7 +69,7 @@ const allowedOrigins = new Set(
     "http://localhost:5173,http://127.0.0.1:5173"
   )
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean)
 );
 
@@ -65,10 +80,9 @@ const isLocalDevelopmentOrigin = (origin) =>
 app.use(
   cors({
     origin(origin, callback) {
-      // Allow requests such as Postman/cURL that don't send an Origin.
       if (
         !origin ||
-        allowedOrigins.has(origin) ||
+        allowedOrigins.has(origin.replace(/\/$/, "")) ||
         isLocalDevelopmentOrigin(origin)
       ) {
         return callback(null, true);
@@ -292,8 +306,8 @@ const start = async () => {
 
     server.listen(port, () => {
       console.log(
-        `PulseWorks API listening on http://localhost:${port}`
-      );
+  `PulseWorks API listening on port ${port}`
+);
     });
   } catch (error) {
     console.error(
