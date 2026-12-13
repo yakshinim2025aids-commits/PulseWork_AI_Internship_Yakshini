@@ -40,6 +40,8 @@ properties are rejected, and JSON request bodies are limited to 16 KB.
 | GET / POST | `/api/tasks` | List tasks / create a task (signed-in users) |
 | PATCH | `/api/tasks/:id` | Update a task (signed-in users) |
 | DELETE | `/api/tasks/:id` | Delete a task (admins only) |
+| POST | `/api/tasks/:id/attachment` | Upload an image, PDF, TXT, DOC, or DOCX attachment |
+| POST | `/api/ai/tasks/:id/ask` | Ask a question about an uploaded task document |
 | GET / POST | `/api/users` | List / create users (admins only) |
 | GET / PATCH / DELETE | `/api/users/:id` | Read / update / remove users (admins only) |
 | GET | `/api/chat/contacts` | List active teammates available for direct chat |

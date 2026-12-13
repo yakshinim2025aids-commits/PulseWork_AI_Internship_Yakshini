@@ -54,6 +54,20 @@ const taskSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    attachmentName: {
+      type: String,
+      default: null,
+    },
+    attachmentType: {
+      type: String,
+      default: null,
+    },
+    attachmentChunks: [
+  {
+    text: { type: String, required: true },
+    position: { type: Number, default: 0 },
+  },
+],
   },
   {
     timestamps: true,

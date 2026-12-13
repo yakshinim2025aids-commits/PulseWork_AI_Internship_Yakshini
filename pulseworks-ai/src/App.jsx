@@ -18,6 +18,8 @@ import {
   logout,
   register,
   updateTask,
+  uploadTaskAttachment,
+  askTaskAttachment,
 } from "./services/api.js";
 
 export default function App() {
@@ -30,6 +32,10 @@ export default function App() {
   const [error, setError] = useState("");
   const [aiSummaries, setAiSummaries] = useState({});
   const [summarizingTaskId, setSummarizingTaskId] = useState(null);
+  const [uploadingTaskId, setUploadingTaskId] = useState(null);
+  const [askingTaskId, setAskingTaskId] = useState(null);
+  const [documentQuestions, setDocumentQuestions] = useState({});
+  const [documentAnswers, setDocumentAnswers] = useState({});
   const [page, setPage] = useState("tasks");
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -262,6 +268,40 @@ export default function App() {
     }
   };
 
+  const uploadAttachment = async (taskId, file) => {
+    if (!file) return;
+    try {
+      setUploadingTaskId(taskId);
+      setError("");
+      const saved = await uploadTaskAttachment(taskId, file);
+      setTasks((current) =>
+        current.map((task) => (task.id === taskId ? saved : task))
+      );
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setUploadingTaskId(null);
+    }
+  };
+
+  const askDocument = async (taskId) => {
+    const question = documentQuestions[taskId]?.trim();
+    if (!question) return;
+    try {
+      setAskingTaskId(taskId);
+      setError("");
+      const result = await askTaskAttachment(taskId, question);
+      setDocumentAnswers((current) => ({
+        ...current,
+        [taskId]: result.answer,
+      }));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setAskingTaskId(null);
+    }
+  };
+
   const summarizeTask = async (task) => {
     try {
       setSummarizingTaskId(task.id);
@@ -466,6 +506,18 @@ export default function App() {
                       onSummarize={summarizeTask}
                       aiSummary={aiSummaries[t.id]}
                       isSummarizing={summarizingTaskId === t.id}
+                      onUploadAttachment={uploadAttachment}
+                      isUploadingAttachment={uploadingTaskId === t.id}
+                      documentQuestion={documentQuestions[t.id] || ""}
+                      onDocumentQuestion={(value) =>
+                        setDocumentQuestions((current) => ({
+                          ...current,
+                          [t.id]: value,
+                        }))
+                      }
+                      onAskDocument={() => askDocument(t.id)}
+                      isAskingDocument={askingTaskId === t.id}
+                      documentAnswer={documentAnswers[t.id]}
                     />
                   ))}
                 </section>

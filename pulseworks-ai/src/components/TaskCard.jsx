@@ -20,6 +20,13 @@ export default function TaskCard({
   onSummarize,
   aiSummary,
   isSummarizing,
+  onUploadAttachment,
+  isUploadingAttachment,
+  documentQuestion,
+  onDocumentQuestion,
+  onAskDocument,
+  isAskingDocument,
+  documentAnswer,
 }) {
   return (
     <article
@@ -93,6 +100,57 @@ export default function TaskCard({
           <p>{aiSummary}</p>
         </div>
       )}
+
+      <div className="document-qa">
+        <label className="document-upload">
+          <input
+            type="file"
+            accept=".pdf,.txt,.doc,.docx,image/*"
+            onChange={(event) => {
+              onUploadAttachment(task.id, event.target.files?.[0]);
+              event.target.value = "";
+            }}
+            disabled={isUploadingAttachment}
+          />
+          <span>
+            {isUploadingAttachment
+              ? "Indexing attachment..."
+              : task.attachmentName
+                ? `Replace: ${task.attachmentName}`
+                : "Upload document"}
+          </span>
+        </label>
+
+        {task.attachmentName && (
+          <div className="document-question">
+            <input
+              type="text"
+              value={documentQuestion}
+              onChange={(event) => onDocumentQuestion(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") onAskDocument();
+              }}
+              placeholder="Ask about this attachment..."
+              aria-label={`Ask about ${task.attachmentName}`}
+              maxLength={2000}
+            />
+            <button
+              type="button"
+              onClick={onAskDocument}
+              disabled={!documentQuestion.trim() || isAskingDocument}
+            >
+              {isAskingDocument ? "..." : "Ask"}
+            </button>
+          </div>
+        )}
+
+        {documentAnswer && (
+          <div className="document-answer">
+            <strong>Document answer</strong>
+            <p>{documentAnswer}</p>
+          </div>
+        )}
+      </div>
     </article>
   );
 }

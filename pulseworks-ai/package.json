@@ -18,6 +18,8 @@
     "start": "node server/index.js"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@pinecone-database/pinecone": "^9.2.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.11.0",
     "cookie": "^2.0.2",
@@ -28,9 +30,11 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
+    "mammoth": "^1.13.1",
     "mongoose": "^9.13.1",
     "multer": "^2.5.0",
     "openai": "^7.69.0",
+    "pdf-parse": "^2.4.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "socket.io": "^4.8.4",

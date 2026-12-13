@@ -388,6 +388,64 @@ button:active { transform: translateY(1px); }
   border: 1px solid #e1e3ef;
 }
 
+.document-qa {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #f0f1f4;
+}
+.document-upload {
+  display: block;
+  cursor: pointer;
+  font-size: 12px;
+  color: #4f46e5;
+  font-weight: 700;
+}
+.document-upload input {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+.document-question {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+.document-question input {
+  min-width: 0;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.document-question button {
+  border: 0;
+  border-radius: 7px;
+  background: #7357d8;
+  color: #fff;
+  padding: 0 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.document-question button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.document-answer {
+  padding: 10px;
+  border-radius: 8px;
+  background: #f7f7fb;
+  border: 1px solid #e1e3ef;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.document-answer p {
+  margin: 4px 0 0;
+}
+
 .ai-summary strong {
   display: block;
   margin-bottom: 6px;

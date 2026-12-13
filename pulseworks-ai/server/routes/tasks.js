@@ -5,6 +5,7 @@ import { taskSchema, taskUpdateSchema } from "../../src/schemas/task.js";
 import upload from "../middleware/upload.js";
 import cloudinary from "../../src/config/cloudinary.js";
 import { protect, authorize } from "../middleware/authMiddleware.js";
+import { indexAttachment } from "../services/documentQa.js";
 
 const router = Router();
 
@@ -147,7 +148,10 @@ router.post(
       }
 
       // Check whether task exists
-      const task = await Task.findById(req.params.id);
+      const task = await Task.findOne({
+        _id: req.params.id,
+        createdBy: req.user.userId,
+      });
 
       if (!task) {
         return res.status(404).json({
@@ -157,21 +161,23 @@ router.post(
         });
       }
 
-      // Check whether image was uploaded
+      // Check whether a file was uploaded
       if (!req.file) {
         return res.status(400).json({
           error: {
-            message: "Image attachment is required.",
+            message: "An attachment is required.",
           },
         });
       }
 
-      // Upload image to Cloudinary
+      // Upload the attachment to Cloudinary
       const result = await new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
           {
             folder: "pulseworks/tasks",
-            resource_type: "image",
+            resource_type: req.file.mimetype.startsWith("image/")
+              ? "image"
+              : "raw",
           },
           (error, result) => {
             if (error) {
@@ -187,6 +193,20 @@ router.post(
 
       // Save HTTPS Cloudinary URL in MongoDB
       task.attachmentUrl = result.secure_url;
+      task.attachmentName = req.file.originalname;
+      task.attachmentType = req.file.mimetype;
+
+      if (!req.file.mimetype.startsWith("image/")) {
+        const indexed = await indexAttachment({
+          task,
+          fileBuffer: req.file.buffer,
+          fileName: req.file.originalname,
+          mimeType: req.file.mimetype,
+        });
+        task.attachmentChunks = indexed.chunks;
+      } else {
+        task.attachmentChunks = [];
+      }
 
       await task.save();
 

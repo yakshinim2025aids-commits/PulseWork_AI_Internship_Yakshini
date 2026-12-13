@@ -65,3 +65,24 @@ export const updateTask = (id, changes) =>
   });
 export const deleteTask = (id) =>
   request(`/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+export const uploadTaskAttachment = async (id, file) => {
+  const form = new FormData();
+  form.append("attachment", file);
+  const response = await fetch(`${env.apiBaseUrl}/tasks/${encodeURIComponent(id)}/attachment`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.error?.message || "Unable to upload the attachment.");
+  }
+  return payload.data;
+};
+
+export const askTaskAttachment = (id, question) =>
+  request(`/ai/tasks/${encodeURIComponent(id)}/ask`, {
+    method: "POST",
+    body: JSON.stringify({ question }),
+  });
